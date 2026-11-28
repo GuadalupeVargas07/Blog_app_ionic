@@ -29,6 +29,14 @@ import {
   gridOutline,
   personOutline,
   closeOutline,
+  statsChartOutline,
+  serverOutline,
+  bluetoothOutline,
+  cloudUploadOutline,
+  logOutOutline,
+  shuffleOutline,
+  createOutline,
+  trashOutline,
 } from 'ionicons/icons';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
@@ -67,6 +75,19 @@ interface LocationCoordinates {
 }
 
 export type ComposerMode = 'diario' | 'foto' | 'animo';
+export type QuickPanelMode = 'none' | 'buscar' | 'todas' | 'recuerdos';
+
+export interface TimelineItem {
+  type: ComposerMode;
+  id: number;
+  date: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  imageUrl?: string;
+  pendingSync?: boolean;
+  raw: DisplayDiaryEntry | SharedCapture | MoodEntry;
+}
 
 @Component({
   selector: 'app-hm',
@@ -91,6 +112,12 @@ export class HmPage implements OnInit, OnDestroy {
   moods = signal<MoodEntry[]>([]);
 
   quickNavExpanded = signal(true);
+  menuOpen = signal(false);
+  quickPanel = signal<QuickPanelMode>('none');
+  searchQuery = signal('');
+  searchFilter = signal<'all' | ComposerMode>('all');
+  allFilter = signal<'all' | ComposerMode>('all');
+  featuredMemoryIndex = signal(0);
   publishing = signal(false);
   syncingDrafts = signal(false);
   readonly isConnected = signal(false);
@@ -156,6 +183,99 @@ export class HmPage implements OnInit, OnDestroy {
   profilePhoto = computed(() => this.usuario()?.foto_perfil || this.usuario()?.foto || null);
   displayName = computed(() => this.usuario()?.nombre || 'Mi perfil');
 
+  allTimelineItems = computed<TimelineItem[]>(() => {
+    const diaryItems: TimelineItem[] = this.entries().map((entry) => ({
+      type: 'diario',
+      id: Number(entry.id),
+      date: entry.date,
+      title: entry.title,
+      subtitle: entry.excerpt,
+      badge: entry.readTime || 'Diario',
+      pendingSync: entry.pendingSync,
+      raw: entry,
+    }));
+
+    const captureItems: TimelineItem[] = this.captures().map((capture) => ({
+      type: 'foto',
+      id: Number(capture.id),
+      date: capture.date,
+      title: capture.caption || 'Foto compartida',
+      subtitle: capture.location || 'Sin ubicación',
+      badge: 'Foto',
+      imageUrl: capture.imageUrl,
+      raw: capture,
+    }));
+
+    const moodItems: TimelineItem[] = this.moods().map((mood) => ({
+      type: 'animo',
+      id: Number(mood.id),
+      date: mood.date,
+      title: mood.name,
+      subtitle: [mood.vibe, mood.music].filter(Boolean).join(' · ') || 'Estado de ánimo',
+      badge: `${mood.energy}% energía`,
+      raw: mood,
+    }));
+
+    return [...diaryItems, ...captureItems, ...moodItems].sort(
+      (a, b) => this.sortByDateDesc(a.date, b.date) || b.id - a.id
+    );
+  });
+
+  filteredSearchResults = computed<TimelineItem[]>(() => {
+    const query = this.normalizeText(this.searchQuery());
+    const filter = this.searchFilter();
+
+    return this.allTimelineItems().filter((item) => {
+      if (filter !== 'all' && item.type !== filter) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      const haystack = this.normalizeText(
+        `${item.title} ${item.subtitle} ${item.badge} ${item.date}`
+      );
+      return haystack.includes(query);
+    });
+  });
+
+  filteredAllItems = computed<TimelineItem[]>(() => {
+    const filter = this.allFilter();
+    if (filter === 'all') {
+      return this.allTimelineItems();
+    }
+    return this.allTimelineItems().filter((item) => item.type === filter);
+  });
+
+  pastMemories = computed<TimelineItem[]>(() => {
+    const items = this.allTimelineItems();
+    if (!items.length) return [];
+
+    const todayKey = this.localDateKey(new Date());
+    const older = items.filter((item) => {
+      const parsed = item.date ? new Date(item.date) : null;
+      if (!parsed || Number.isNaN(parsed.getTime())) return false;
+      return this.localDateKey(parsed) < todayKey;
+    });
+
+    return older.length ? older : items;
+  });
+
+  hasOlderMemories = computed(() => {
+    const todayKey = this.localDateKey(new Date());
+    return this.allTimelineItems().some((item) => {
+      const parsed = item.date ? new Date(item.date) : null;
+      return parsed && !Number.isNaN(parsed.getTime()) && this.localDateKey(parsed) < todayKey;
+    });
+  });
+
+  featuredMemory = computed<TimelineItem | null>(() => {
+    const items = this.pastMemories();
+    if (!items.length) return null;
+    const index = Math.abs(this.featuredMemoryIndex()) % items.length;
+    return items[index];
+  });
+
   constructor() {
     addIcons({
       'menu-outline': menuOutline,
@@ -182,6 +302,14 @@ export class HmPage implements OnInit, OnDestroy {
       'grid-outline': gridOutline,
       'person-outline': personOutline,
       'close-outline': closeOutline,
+      'stats-chart-outline': statsChartOutline,
+      'server-outline': serverOutline,
+      'bluetooth-outline': bluetoothOutline,
+      'cloud-upload-outline': cloudUploadOutline,
+      'log-out-outline': logOutOutline,
+      'shuffle-outline': shuffleOutline,
+      'create-outline': createOutline,
+      'trash-outline': trashOutline,
     });
   }
 
@@ -1061,12 +1189,89 @@ export class HmPage implements OnInit, OnDestroy {
   }
 
   // ===================== VARIOS =====================
+  toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+
+  closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
   openProfile(): void {
+    this.closeMenu();
     this.router.navigate(['/tabs', 'tab1']);
   }
 
-  async comingSoon(feature: string): Promise<void> {
-    await this.toast(`${feature}: disponible muy pronto ✨`, 'dark');
+  goToStats(): void {
+    this.closeMenu();
+    this.router.navigate(['/graficas']);
+  }
+
+  goToDataSource(): void {
+    this.closeMenu();
+    this.router.navigate(['/tabs', 'data-source']);
+  }
+
+  goToBluetooth(): void {
+    this.closeMenu();
+    this.router.navigate(['/tabs', 'bluetooth']);
+  }
+
+  syncDraftsFromMenu(): void {
+    this.closeMenu();
+    void this.syncPendingDiaryDrafts();
+  }
+
+  logout(): void {
+    localStorage.removeItem('user');
+    localStorage.removeItem('coverPhoto');
+    this.closeMenu();
+    this.router.navigate(['/login']);
+  }
+
+  openQuickPanel(panel: Exclude<QuickPanelMode, 'none'>): void {
+    this.quickPanel.update((current) => (current === panel ? 'none' : panel));
+  }
+
+  closeQuickPanel(): void {
+    this.quickPanel.set('none');
+  }
+
+  clearSearch(): void {
+    this.searchQuery.set('');
+    this.searchFilter.set('all');
+  }
+
+  nextMemory(): void {
+    const total = this.pastMemories().length;
+    if (total <= 1) return;
+    this.featuredMemoryIndex.update((index) => (index + 1) % total);
+  }
+
+  typeLabel(type: ComposerMode): string {
+    switch (type) {
+      case 'diario':
+        return 'Diario';
+      case 'foto':
+        return 'Foto';
+      default:
+        return 'Ánimo';
+    }
+  }
+
+  private normalizeText(value: string): string {
+    return value
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  private localDateKey(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   private async toast(message: string, color: string): Promise<void> {

@@ -2,7 +2,7 @@
 
   <!-- ===================== HEADER ===================== -->
   <div class="hm-topbar">
-    <button class="icon-btn" (click)="comingSoon('Menú')" aria-label="Menú">
+    <button class="icon-btn" (click)="toggleMenu()" aria-label="Menú" [attr.aria-expanded]="menuOpen()">
       <ion-icon name="menu-outline"></ion-icon>
     </button>
 
@@ -14,6 +14,48 @@
       }
     </button>
   </div>
+
+  @if (menuOpen()) {
+    <div class="menu-backdrop" (click)="closeMenu()"></div>
+    <aside class="hm-menu" role="menu" aria-label="Menú principal">
+      <div class="hm-menu__header">
+        <span>Menú</span>
+        <strong>{{ displayName() }}</strong>
+      </div>
+
+      <button type="button" class="hm-menu__item" role="menuitem" (click)="openProfile()">
+        <ion-icon name="person-outline"></ion-icon>
+        <span>Perfil</span>
+      </button>
+
+      <button type="button" class="hm-menu__item" role="menuitem" (click)="goToStats()">
+        <ion-icon name="stats-chart-outline"></ion-icon>
+        <span>Estadísticas</span>
+      </button>
+
+      <button type="button" class="hm-menu__item" role="menuitem" (click)="goToDataSource()">
+        <ion-icon name="server-outline"></ion-icon>
+        <span>Origen de datos</span>
+      </button>
+
+      <button type="button" class="hm-menu__item" role="menuitem" (click)="goToBluetooth()">
+        <ion-icon name="bluetooth-outline"></ion-icon>
+        <span>Bluetooth</span>
+      </button>
+
+      <button type="button" class="hm-menu__item" role="menuitem" (click)="syncDraftsFromMenu()" [disabled]="syncingDrafts()">
+        <ion-icon name="cloud-upload-outline"></ion-icon>
+        <span>{{ syncingDrafts() ? 'Sincronizando...' : 'Sincronizar borradores' }}</span>
+      </button>
+
+      <div class="hm-menu__divider"></div>
+
+      <button type="button" class="hm-menu__item hm-menu__item--danger" role="menuitem" (click)="logout()">
+        <ion-icon name="log-out-outline"></ion-icon>
+        <span>Cerrar sesión</span>
+      </button>
+    </aside>
+  }
 
   <div class="profile-summary" (click)="openProfile()" role="button" tabindex="0" (keydown.enter)="openProfile()" (keydown.space)="openProfile()">
     <div class="profile-summary__avatar">
@@ -227,21 +269,238 @@
 
     @if (quickNavExpanded()) {
       <div class="quick-nav__grid">
-        <button class="quick-nav__item" (click)="comingSoon('Buscar')">
+        <button
+          type="button"
+          class="quick-nav__item"
+          [class.quick-nav__item--active]="quickPanel() === 'buscar'"
+          (click)="openQuickPanel('buscar')">
           <ion-icon name="search-outline"></ion-icon>
           <span>Buscar</span>
         </button>
-        <button class="quick-nav__item" (click)="comingSoon('Todas')">
+        <button
+          type="button"
+          class="quick-nav__item"
+          [class.quick-nav__item--active]="quickPanel() === 'todas'"
+          (click)="openQuickPanel('todas')">
           <ion-icon name="albums-outline"></ion-icon>
           <span>Todas</span>
         </button>
-        <button class="quick-nav__item" (click)="comingSoon('Recuerdos')">
+        <button
+          type="button"
+          class="quick-nav__item"
+          [class.quick-nav__item--active]="quickPanel() === 'recuerdos'"
+          (click)="openQuickPanel('recuerdos')">
           <ion-icon name="time-outline"></ion-icon>
           <span>Recuerdos</span>
         </button>
       </div>
     }
   </div>
+
+  @if (quickPanel() === 'buscar') {
+    <section class="quick-panel" aria-label="Buscar publicaciones">
+      <div class="quick-panel__head">
+        <div class="quick-panel__title">
+          <ion-icon name="search-outline"></ion-icon>
+          <h3>Buscar en tu espacio</h3>
+        </div>
+        <button type="button" class="quick-panel__close" (click)="closeQuickPanel()" aria-label="Cerrar búsqueda">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <div class="quick-search__bar">
+        <ion-icon name="search-outline"></ion-icon>
+        <input
+          type="search"
+          class="quick-search__input"
+          placeholder="Busca por título, historia, vibra, música o lugar..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          name="quickSearchQuery"
+        />
+        @if (searchQuery()) {
+          <button type="button" class="quick-search__clear" (click)="clearSearch()" aria-label="Limpiar búsqueda">
+            <ion-icon name="close-outline"></ion-icon>
+          </button>
+        }
+      </div>
+
+      <div class="quick-filter-chips">
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="searchFilter() === 'all'" (click)="searchFilter.set('all')">Todos</button>
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="searchFilter() === 'diario'" (click)="searchFilter.set('diario')">Diario</button>
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="searchFilter() === 'foto'" (click)="searchFilter.set('foto')">Fotos</button>
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="searchFilter() === 'animo'" (click)="searchFilter.set('animo')">Ánimo</button>
+      </div>
+
+      <p class="quick-panel__count">
+        {{ filteredSearchResults().length }} resultado(s)
+      </p>
+
+      @if (filteredSearchResults().length) {
+        <div class="quick-list">
+          @for (item of filteredSearchResults(); track item.type + '-' + item.id) {
+            <article class="quick-item" (click)="openPreview(item.type, item.raw)">
+              @if (item.imageUrl) {
+                <img [src]="item.imageUrl" [alt]="item.title" class="quick-item__thumb" />
+              }
+              <div class="quick-item__body">
+                <div class="quick-item__meta">
+                  <span class="quick-item__type">{{ typeLabel(item.type) }}</span>
+                  <span>{{ item.date }}</span>
+                  @if (item.badge) {
+                    <span class="quick-item__badge">{{ item.badge }}</span>
+                  }
+                </div>
+                <h4>{{ item.title }}</h4>
+                <p>{{ item.subtitle.length > 100 ? (item.subtitle | slice:0:97) + '...' : item.subtitle }}</p>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="quick-empty">
+          <p>No encontramos publicaciones que coincidan con tu búsqueda.</p>
+          @if (searchQuery() || searchFilter() !== 'all') {
+            <button type="button" class="btn-outline" (click)="clearSearch()">Limpiar filtros</button>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  @if (quickPanel() === 'todas') {
+    <section class="quick-panel" aria-label="Todas las publicaciones">
+      <div class="quick-panel__head">
+        <div class="quick-panel__title">
+          <ion-icon name="albums-outline"></ion-icon>
+          <h3>Todas las publicaciones ({{ allTimelineItems().length }})</h3>
+        </div>
+        <button type="button" class="quick-panel__close" (click)="closeQuickPanel()" aria-label="Cerrar vista">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      <div class="quick-filter-chips">
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="allFilter() === 'all'" (click)="allFilter.set('all')">
+          Todas ({{ allTimelineItems().length }})
+        </button>
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="allFilter() === 'diario'" (click)="allFilter.set('diario')">
+          Diario ({{ entries().length }})
+        </button>
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="allFilter() === 'foto'" (click)="allFilter.set('foto')">
+          Fotos ({{ captures().length }})
+        </button>
+        <button type="button" class="vibe-chip" [class.vibe-chip--active]="allFilter() === 'animo'" (click)="allFilter.set('animo')">
+          Ánimo ({{ moods().length }})
+        </button>
+      </div>
+
+      @if (filteredAllItems().length) {
+        <div class="quick-list">
+          @for (item of filteredAllItems(); track item.type + '-' + item.id) {
+            <article class="quick-item">
+              @if (item.imageUrl) {
+                <img [src]="item.imageUrl" [alt]="item.title" class="quick-item__thumb" (click)="openPreview(item.type, item.raw)" />
+              }
+              <div class="quick-item__body" (click)="openPreview(item.type, item.raw)">
+                <div class="quick-item__meta">
+                  <span class="quick-item__type">{{ typeLabel(item.type) }}</span>
+                  <span>{{ item.date }}</span>
+                  @if (item.badge) {
+                    <span class="quick-item__badge">{{ item.badge }}</span>
+                  }
+                </div>
+                <h4>{{ item.title }}</h4>
+                <p>{{ item.subtitle.length > 100 ? (item.subtitle | slice:0:97) + '...' : item.subtitle }}</p>
+              </div>
+              <div class="quick-item__actions">
+                <button type="button" class="quick-item__action" (click)="startEdit(item.type, item.raw)" aria-label="Editar">
+                  <ion-icon name="create-outline"></ion-icon>
+                </button>
+                <button type="button" class="quick-item__action quick-item__action--danger" (click)="deleteItem(item.type, item.id)" aria-label="Eliminar">
+                  <ion-icon name="trash-outline"></ion-icon>
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="quick-empty">
+          <p>Aún no hay publicaciones en esta categoría.</p>
+        </div>
+      }
+    </section>
+  }
+
+  @if (quickPanel() === 'recuerdos') {
+    <section class="quick-panel" aria-label="Recuerdos">
+      <div class="quick-panel__head">
+        <div class="quick-panel__title">
+          <ion-icon name="time-outline"></ion-icon>
+          <h3>Recuerdos</h3>
+        </div>
+        <button type="button" class="quick-panel__close" (click)="closeQuickPanel()" aria-label="Cerrar recuerdos">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+
+      @if (featuredMemory(); as memory) {
+        <div class="memory-spotlight">
+          <div class="memory-spotlight__top">
+            <span class="memory-spotlight__eyebrow">
+              {{ hasOlderMemories() ? 'De días anteriores' : 'Recuerdo reciente' }} · {{ typeLabel(memory.type) }}
+            </span>
+            @if (pastMemories().length > 1) {
+              <button type="button" class="memory-spotlight__shuffle" (click)="nextMemory()">
+                <ion-icon name="shuffle-outline"></ion-icon>
+                Otro recuerdo
+              </button>
+            }
+          </div>
+
+          @if (memory.imageUrl) {
+            <img [src]="memory.imageUrl" [alt]="memory.title" class="memory-spotlight__img" (click)="openPreview(memory.type, memory.raw)" />
+          }
+
+          <h4>{{ memory.title }}</h4>
+          <p class="memory-spotlight__text">{{ memory.subtitle }}</p>
+
+          <div class="memory-spotlight__footer">
+            <span><ion-icon name="time-outline"></ion-icon> {{ memory.date }}</span>
+            <button type="button" class="btn-primary" (click)="openPreview(memory.type, memory.raw)">
+              Revivir <ion-icon name="arrow-forward-outline"></ion-icon>
+            </button>
+          </div>
+        </div>
+
+        @if (pastMemories().length > 1) {
+          <p class="quick-panel__count">Otros recuerdos ({{ pastMemories().length }})</p>
+          <div class="quick-list">
+            @for (item of pastMemories(); track item.type + '-' + item.id) {
+              <article class="quick-item" (click)="openPreview(item.type, item.raw)">
+                @if (item.imageUrl) {
+                  <img [src]="item.imageUrl" [alt]="item.title" class="quick-item__thumb" />
+                }
+                <div class="quick-item__body">
+                  <div class="quick-item__meta">
+                    <span class="quick-item__type">{{ typeLabel(item.type) }}</span>
+                    <span>{{ item.date }}</span>
+                  </div>
+                  <h4>{{ item.title }}</h4>
+                  <p>{{ item.subtitle.length > 90 ? (item.subtitle | slice:0:87) + '...' : item.subtitle }}</p>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      } @else {
+        <div class="quick-empty">
+          <p>Publica tu primera historia, foto o estado de ánimo para empezar a guardar recuerdos.</p>
+        </div>
+      }
+    </section>
+  }
 
   <!-- ============== SECCIÓN ACTIVA SEGÚN EL MODAL ACTIVO ============== -->
   @switch (mode()) {

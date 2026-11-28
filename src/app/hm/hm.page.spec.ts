@@ -181,4 +181,72 @@ describe('HmPage', () => {
     expect(component.captureCoordinates()).toBeNull();
     expect(component.gettingLocation()).toBeFalse();
   });
+
+  it('toggles the menu and navigates or logs out cleanly', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = spyOn(router, 'navigate').and.resolveTo(true);
+    localStorage.setItem('coverPhoto', 'cover.jpg');
+
+    expect(component.menuOpen()).toBeFalse();
+    component.toggleMenu();
+    expect(component.menuOpen()).toBeTrue();
+
+    component.goToStats();
+    expect(component.menuOpen()).toBeFalse();
+    expect(navigateSpy).toHaveBeenCalledWith(['/graficas']);
+
+    component.toggleMenu();
+    component.logout();
+    expect(component.menuOpen()).toBeFalse();
+    expect(localStorage.getItem('user')).toBeNull();
+    expect(localStorage.getItem('coverPhoto')).toBeNull();
+    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('searches across diary, captures, and moods ignoring case and accents', () => {
+    component.entries.set([
+      { id: 1, user_id: 5, title: 'Día tranquilo', excerpt: 'Reflexión de prueba', readTime: '1 min', date: '2026-10-01' },
+    ]);
+    component.captures.set([
+      { id: 2, user_id: 5, imageUrl: 'https://example.com/a.jpg', caption: 'Atardecer en Durango', location: 'Centro', date: '2026-10-02' },
+    ]);
+    component.moods.set([
+      { id: 3, user_id: 5, name: 'Melancólico', vibe: 'Nocturna', energy: 40, music: 'Lo-fi', date: '2026-10-03' },
+    ]);
+
+    component.openQuickPanel('buscar');
+    expect(component.quickPanel()).toBe('buscar');
+    expect(component.filteredSearchResults().length).toBe(3);
+
+    component.searchQuery.set('melancolico');
+    expect(component.filteredSearchResults().length).toBe(1);
+    expect(component.filteredSearchResults()[0].type).toBe('animo');
+
+    component.clearSearch();
+    component.searchFilter.set('foto');
+    expect(component.filteredSearchResults().length).toBe(1);
+    expect(component.filteredSearchResults()[0].title).toBe('Atardecer en Durango');
+  });
+
+  it('shows all items in Todas and cycles through memories in Recuerdos', () => {
+    component.entries.set([
+      { id: 1, user_id: 5, title: 'Antigua', excerpt: 'Texto antiguo', readTime: '1 min', date: '2025-05-01' },
+    ]);
+    component.moods.set([
+      { id: 2, user_id: 5, name: 'Inspirado', vibe: 'Creativa', energy: 85, music: 'Synth', date: '2025-06-15' },
+    ]);
+
+    component.openQuickPanel('todas');
+    expect(component.filteredAllItems().length).toBe(2);
+    component.allFilter.set('diario');
+    expect(component.filteredAllItems().length).toBe(1);
+
+    component.openQuickPanel('recuerdos');
+    expect(component.quickPanel()).toBe('recuerdos');
+    expect(component.pastMemories().length).toBe(2);
+    const first = component.featuredMemory();
+    component.nextMemory();
+    const second = component.featuredMemory();
+    expect(first?.id).not.toBe(second?.id);
+  });
 });
