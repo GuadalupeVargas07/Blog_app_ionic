@@ -68,14 +68,21 @@ export class HmApiService {
 
   // ===================== CAPTURAS (captures.php) =====================
   async getCaptures(userId: number): Promise<SharedCapture[]> {
-    return this.apiCache.load('captures', userId, async () => {
+    const captures = await this.apiCache.load<SharedCapture[]>('captures', userId, async () => {
       const { data } = await axios.get(`${this.baseUrl}/captures.php`, { params: { user_id: userId } });
       return (data?.data ?? []).map((capture: any) => ({
         ...capture,
         id: Number(capture.id),
         user_id: Number(capture.user_id),
-        imageUrl: this.apiConfig.resolveAssetUrl(capture.imageUrl ?? capture.image_url) ?? '',
       }));
+    });
+
+    return captures.map((capture) => {
+      const cachedCapture = capture as SharedCapture & { image_url?: string | null };
+      return {
+        ...capture,
+        imageUrl: this.apiConfig.resolveAssetUrl(cachedCapture.imageUrl ?? cachedCapture.image_url) ?? '',
+      };
     });
   }
 

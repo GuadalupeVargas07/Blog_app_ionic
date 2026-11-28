@@ -1,17 +1,74 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
-    <ion-title>
-      Tab 3
-    </ion-title>
+    <ion-title>Movimiento</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true">
   <ion-header collapse="condense">
     <ion-toolbar>
-      <ion-title size="large">Tab 3</ion-title>
+      <ion-title size="large">Movimiento</ion-title>
     </ion-toolbar>
   </ion-header>
 
-  <app-explore-container name="Tab 3 page"></app-explore-container>
+  <main class="motion-page">
+    <p class="intro">Datos en tiempo real del acelerómetro y la orientación del dispositivo.</p>
+
+    <ion-card class="status-card" [class.status-card--shake]="shakeDetected()">
+      <ion-card-content>
+        <p class="status-label">Estado del sensor</p>
+        <p class="status-message" aria-live="polite">
+          {{ shakeDetected() ? '¡Sacudida detectada!' : statusMessage() }}
+        </p>
+        @if (errorMessage()) {
+          <p class="error-message" role="alert">{{ errorMessage() }}</p>
+        }
+        <ion-button expand="block" (click)="isListening() ? stopListening() : startListening()" [disabled]="isStarting()">
+          {{ isStarting() ? 'Iniciando...' : isListening() ? 'Detener sensor' : 'Iniciar sensor' }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+
+    <h2>Aceleración <span>(m/s²)</span></h2>
+    <ion-grid>
+      <ion-row>
+        @for (axis of [
+          { label: 'X', value: acceleration().x },
+          { label: 'Y', value: acceleration().y },
+          { label: 'Z', value: acceleration().z }
+        ]; track axis.label) {
+          <ion-col size="4">
+            <ion-card class="reading-card">
+              <ion-card-header>
+                <ion-card-title>{{ axis.label }}</ion-card-title>
+              </ion-card-header>
+              <ion-card-content>{{ formatValue(axis.value) }}</ion-card-content>
+            </ion-card>
+          </ion-col>
+        }
+      </ion-row>
+    </ion-grid>
+
+    <h2>Orientación <span>(grados)</span></h2>
+    <ion-grid>
+      <ion-row>
+        @for (angle of [
+          { label: 'Alpha', value: orientation().alpha },
+          { label: 'Beta', value: orientation().beta },
+          { label: 'Gamma', value: orientation().gamma }
+        ]; track angle.label) {
+          <ion-col size="4">
+            <ion-card class="reading-card">
+              <ion-card-header>
+                <ion-card-title>{{ angle.label }}</ion-card-title>
+              </ion-card-header>
+              <ion-card-content>{{ formatValue(angle.value) }}°</ion-card-content>
+            </ion-card>
+          </ion-col>
+        }
+      </ion-row>
+    </ion-grid>
+
+    <p class="shake-hint">La sacudida se detecta cuando la aceleración supera 20 m/s².</p>
+  </main>
 </ion-content>

@@ -485,18 +485,20 @@ private async guardarPerfilEnApi(payload: Record<string, any>): Promise<void> {
       : data.intereses === undefined
         ? this.normalizarIntereses(user.intereses ?? this.intereses())
         : [];
-    const fotoPerfil = (data.foto_perfil ?? data.foto ?? user.foto_perfil ?? user.foto ?? '').trim();
-    const portada = (data.foto_portada ?? data.portada ?? user.foto_portada ?? user.portada ?? localStorage.getItem('coverPhoto') ?? '').trim();
+    const rawFotoPerfil = (data.foto_perfil ?? data.foto ?? user.foto_perfil ?? user.foto ?? '').trim();
+    const rawPortada = (data.foto_portada ?? data.portada ?? user.foto_portada ?? user.portada ?? localStorage.getItem('coverPhoto') ?? '').trim();
+    const fotoPerfil = this.apiConfig.resolveAssetUrl(rawFotoPerfil) || (rawFotoPerfil || null);
+    const portada = this.apiConfig.resolveAssetUrl(rawPortada) || (rawPortada || null);
 
     const perfilActualizado = {
       ...user,
       nombre: nombre || user.nombre || 'Mi perfil',
       username: user.username || this.handle().replace('@', '') || 'miPerfil',
       bio,
-      foto_perfil: fotoPerfil || null,
-      foto: fotoPerfil || null,
-      foto_portada: portada || null,
-      portada: portada || null,
+      foto_perfil: fotoPerfil,
+      foto: fotoPerfil,
+      foto_portada: portada,
+      portada: portada,
       intereses,
     };
 
@@ -670,11 +672,13 @@ private async guardarPerfilEnApi(payload: Record<string, any>): Promise<void> {
         throw new Error('La API no devolvió la URL de la imagen subida');
       }
 
+      const resolvedUrl = this.apiConfig.resolveAssetUrl(url) ?? url;
+
       if (tipo === 'perfil') {
-        this.guardarPerfil({ foto_perfil: url });
+        this.guardarPerfil({ foto_perfil: resolvedUrl });
         this.showModalSuccess('Foto actualizada', 'La foto de perfil se ha guardado.');
       } else {
-        this.guardarPerfil({ foto_portada: url });
+        this.guardarPerfil({ foto_portada: resolvedUrl });
         this.showModalSuccess('Portada actualizada', 'La imagen de portada se ha guardado.');
       }
     } catch (error: any) {

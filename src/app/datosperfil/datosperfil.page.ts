@@ -222,11 +222,13 @@ export class DatosperfilPage implements OnInit, OnDestroy {
     this.guardando = true;
     try {
       if (this.fotoPerfilFile) {
-        this.usuario.foto_perfil = await this.subirImagen(this.fotoPerfilFile, 'perfil');
+        const urlPerfil = await this.subirImagen(this.fotoPerfilFile, 'perfil');
+        this.usuario.foto_perfil = this.apiConfig.resolveAssetUrl(urlPerfil) ?? urlPerfil;
         this.fotoPerfilFile = null;
       }
       if (this.fotoPortadaFile) {
-        this.usuario.foto_portada = await this.subirImagen(this.fotoPortadaFile, 'portada');
+        const urlPortada = await this.subirImagen(this.fotoPortadaFile, 'portada');
+        this.usuario.foto_portada = this.apiConfig.resolveAssetUrl(urlPortada) ?? urlPortada;
         this.fotoPortadaFile = null;
       }
 
@@ -261,12 +263,24 @@ export class DatosperfilPage implements OnInit, OnDestroy {
           );
 
           if (response.data?.user) {
+            const rawUser = response.data.user as Record<string, any>;
+            const rawPerf = (rawUser['foto_perfil'] || rawUser['foto']) as string | undefined;
+            const rawPort = (rawUser['foto_portada'] || rawUser['portada']) as string | undefined;
+            const perf = this.apiConfig.resolveAssetUrl(rawPerf);
+            const port = this.apiConfig.resolveAssetUrl(rawPort);
             this.usuario = {
               ...this.usuario,
-              ...response.data.user,
-              intereses: this.normalizarIntereses(response.data.user.intereses ?? this.usuario.intereses),
+              ...rawUser,
+              foto_perfil: perf ?? this.usuario.foto_perfil,
+              foto: perf ?? this.usuario.foto_perfil,
+              foto_portada: port ?? this.usuario.foto_portada,
+              portada: port ?? this.usuario.foto_portada,
+              intereses: this.normalizarIntereses(rawUser['intereses'] ?? this.usuario.intereses),
             };
+            this.fotoPerfilPreview = this.usuario.foto_perfil;
+            this.fotoPortadaPreview = this.usuario.foto_portada;
             localStorage.setItem('user', JSON.stringify(this.usuario));
+            localStorage.setItem('coverPhoto', this.usuario.foto_portada ?? '');
           }
         } catch (error) {
           const message = axios.isAxiosError(error)

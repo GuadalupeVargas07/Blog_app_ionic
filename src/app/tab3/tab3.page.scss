@@ -1,0 +1,88 @@
+.motion-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 12px 28px;
+}
+
+.intro,
+.shake-hint {
+  color: var(--ion-color-medium);
+  text-align: center;
+}
+
+h2 {
+  margin: 24px 8px 8px;
+  font-size: 1.05rem;
+}
+
+h2 span {
+  color: var(--ion-color-medium);
+  font-size: 0.8rem;
+  font-weight: normal;
+}
+
+.status-card,
+.reading-card {
+  margin: 8px 4px;
+  border: 1px solid var(--ion-color-step-150, #d7d8da);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.status-card {
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.status-card--shake {
+  background: var(--ion-color-danger);
+  border-color: var(--ion-color-danger);
+  color: var(--ion-color-danger-contrast);
+}
+
+.status-card--shake .status-label,
+.status-card--shake .status-message {
+  color: var(--ion-color-danger-contrast);
+}
+
+.status-label {
+  margin: 0 0 4px;
+  color: var(--ion-color-medium);
+  font-size: 0.8rem;
+}
+
+.status-message {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+.error-message {
+  color: var(--ion-color-danger);
+  overflow-wrap: anywhere;
+}
+
+.status-card--shake .error-message {
+  color: var(--ion-color-danger-contrast);
+}
+
+.reading-card {
+  height: calc(100% - 16px);
+  text-align: center;
+}
+
+.reading-card ion-card-header {
+  padding: 12px 4px 4px;
+}
+
+.reading-card ion-card-title {
+  font-size: 0.9rem;
+}
+
+.reading-card ion-card-content {
+  padding: 8px 4px 14px;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shake-hint {
+  font-size: 0.8rem;
+}

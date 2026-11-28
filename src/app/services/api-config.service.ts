@@ -78,22 +78,52 @@ export class ApiConfigService {
       return null;
     }
 
+    const trimmed = String(rawValue).trim();
+    if (!trimmed) {
+      return null;
+    }
+
+    if (
+      trimmed.startsWith('data:') ||
+      trimmed.startsWith('blob:') ||
+      trimmed.startsWith('assets/') ||
+      trimmed.startsWith('/assets/')
+    ) {
+      return trimmed;
+    }
+
     const config = this.getServerConfig();
     if (!config) {
-      return rawValue;
+      return trimmed;
     }
 
     const apiUrl = new URL(this.getApiBaseUrl());
     try {
-      const assetUrl = new URL(rawValue, `${apiUrl.toString()}/`);
+      const apiPath = apiUrl.pathname.replace(/\/+$/, '');
+      const assetUrl = new URL(trimmed, `${apiUrl.toString()}/`);
       const hostname = assetUrl.hostname.toLowerCase();
-      if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') {
+      const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+      const isApiAsset =
+        assetUrl.pathname === apiPath ||
+        assetUrl.pathname.startsWith(`${apiPath}/`) ||
+        assetUrl.pathname.startsWith('/uploads/') ||
+        assetUrl.pathname.includes('/uploads/');
+      if (isLocalhost || (isApiAsset && assetUrl.origin !== apiUrl.origin)) {
         assetUrl.protocol = apiUrl.protocol;
         assetUrl.host = apiUrl.host;
       }
+
+      if (
+        assetUrl.origin === apiUrl.origin &&
+        assetUrl.pathname !== apiPath &&
+        !assetUrl.pathname.startsWith(`${apiPath}/`)
+      ) {
+        assetUrl.pathname = `${apiPath}${assetUrl.pathname.startsWith('/') ? '' : '/'}${assetUrl.pathname}`;
+      }
+
       return assetUrl.toString();
     } catch {
-      return rawValue;
+      return trimmed;
     }
   }
 

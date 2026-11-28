@@ -29,9 +29,23 @@
     </div>
   </div>
 
+  <div class="context-status" role="status" aria-live="polite">
+    <span [class.context-status__offline]="!isConnected()">
+      {{ isConnected() ? 'Con conexión' : 'Sin conexión · el diario se guardará localmente' }}
+    </span>
+    <span [class.context-status__saving]="isBatterySaver()">
+      @if (batteryLevel() === null) {
+        Batería no disponible · modo ahorro
+      } @else {
+        Batería: {{ ((batteryLevel() ?? 0) * 100) | number:'1.0-0' }}%
+        {{ isBatterySaver() ? '· modo ahorro' : '· multimedia disponible' }}
+      }
+    </span>
+  </div>
+
   <!-- ================= NUEVA PUBLICACIÓN ================= -->
   <!-- Input de archivo oculto (fuera de bloques @if para que todos los botones lo alcancen) -->
-  <input #fileInput type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
+  <input #fileInput type="file" accept="image/*" hidden [disabled]="isBatterySaver()" (change)="onFileSelected($event)" />
 
   <div class="entry-card">
     <div class="composer-head">
@@ -59,7 +73,7 @@
       <button class="mode-tab" [class.mode-tab--active]="mode() === 'diario'" (click)="setMode('diario')">
         <ion-icon name="book-outline"></ion-icon> Diario
       </button>
-      <button class="mode-tab" [class.mode-tab--active]="mode() === 'foto'" (click)="setMode('foto')">
+      <button class="mode-tab" [class.mode-tab--active]="mode() === 'foto'" [disabled]="isBatterySaver()" (click)="setMode('foto')">
         <ion-icon name="camera-outline"></ion-icon> Foto
       </button>
       <button class="mode-tab" [class.mode-tab--active]="mode() === 'animo'" (click)="setMode('animo')">
@@ -94,7 +108,7 @@
         }
 
         <!-- ============ FOTO  →  shared_captures (image_url, caption, location) ============ -->
-        @if (mode() === 'foto') {
+        @if (mode() === 'foto' && !isBatterySaver()) {
           <div class="field">
             <span class="field__label">Imagen <em>*</em></span>
             @if (pendingPhotoPreview(); as preview) {
@@ -105,7 +119,7 @@
                 </button>
               </div>
             } @else {
-              <button class="photo-drop" (click)="addPhoto(fileInput)">
+              <button class="photo-drop" [disabled]="isBatterySaver()" (click)="addPhoto(fileInput)">
                 <ion-icon name="camera-outline"></ion-icon>
                 <span>Elegir o tomar una foto</span>
                 <small>JPG, PNG, GIF o WEBP · máx. 5 MB</small>
@@ -120,12 +134,31 @@
                       [(ngModel)]="captureForm.caption" name="captureCaption"></textarea>
           </label>
 
-          <label class="field">
+          <div class="field">
             <span class="field__label">Ubicación</span>
-            <input class="text-input" type="text" maxlength="150"
-                   placeholder="Ej. Durango, México"
-                   [(ngModel)]="captureForm.location" name="captureLocation" />
-          </label>
+            <button type="button" class="location-button" (click)="addLocation()" [disabled]="gettingLocation()">
+              <ion-icon name="location-outline"></ion-icon>
+              <span>{{ gettingLocation() ? 'Obteniendo ubicación...' : captureCoordinates() ? 'Actualizar ubicación' : 'Agregar ubicación' }}</span>
+              @if (gettingLocation()) {
+                <ion-spinner name="crescent"></ion-spinner>
+              }
+            </button>
+            @if (captureCoordinates(); as coordinates) {
+              <div class="location-details">
+                <span>Latitud: {{ coordinates.latitude.toFixed(6) }} · Longitud: {{ coordinates.longitude.toFixed(6) }}</span>
+                <a [href]="locationMapUrl()" target="_blank" rel="noopener noreferrer">Ver en Google Maps</a>
+                <button type="button" class="location-clear" (click)="clearLocation()">Quitar ubicación</button>
+              </div>
+            } @else if (captureForm.location) {
+              <div class="location-details">
+                <span>Ubicación guardada: {{ captureForm.location }}</span>
+                <button type="button" class="location-clear" (click)="clearLocation()">Quitar ubicación</button>
+              </div>
+            }
+          </div>
+        }
+        @else if (mode() === 'foto') {
+          <p class="pending-sync" role="status">Modo ahorro activo: cambia a Diario o Ánimo para continuar sin fotos.</p>
         }
 
         <!-- ============ ÁNIMO  →  mood_entries (name, vibe, energy, music) ============ -->
@@ -235,6 +268,9 @@
                 </div>
               }
             </div>
+            @if (entry.pendingSync) {
+              <p class="pending-sync" role="status">Borrador local · pendiente de sincronización</p>
+            }
             <h2 class="feature-card__title">{{ entry.title }}</h2>
             <p class="feature-card__quote">"{{ entry.excerpt.length > 90 ? (entry.excerpt | slice:0:87) + '...' : entry.excerpt }}"</p>
             <div class="feature-card__footer">
