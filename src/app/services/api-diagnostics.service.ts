@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import axios from 'axios';
 import { ApiConfigService } from './api-config.service';
 
@@ -17,6 +17,7 @@ export interface ApiDiagnostic {
 
 @Injectable({ providedIn: 'root' })
 export class ApiDiagnosticsService {
+  private readonly apiConfig = inject(ApiConfigService);
   readonly diagnostic = signal<ApiDiagnostic>({
     status: 'unconfigured',
     method: '',
@@ -32,9 +33,9 @@ export class ApiDiagnosticsService {
   private requestSequence = 0;
   private activeRequestId = 0;
 
-  constructor(private readonly apiConfig: ApiConfigService) {
+  constructor() {
     try {
-      const baseUrl = apiConfig.getApiBaseUrl();
+      const baseUrl = this.apiConfig.getApiBaseUrl();
       const host = new URL(baseUrl).host;
       this.diagnostic.set({
         ...this.diagnostic(),

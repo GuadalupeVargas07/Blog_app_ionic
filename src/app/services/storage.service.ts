@@ -9,7 +9,7 @@ export class StorageService {
   constructor() { }
 
   // Guardar un dato (clave-valor)
-  async set(key: string, value: any): Promise<void> {
+  async set<T>(key: string, value: T): Promise<void> {
     await Preferences.set({
       key: key,
       value: JSON.stringify(value), // Convertimos a string para soportar objetos y arrays
@@ -17,9 +17,17 @@ export class StorageService {
   }
 
   // Obtener un dato por su clave
-  async get(key: string): Promise<any> {
+  async get<T = unknown>(key: string): Promise<T | null> {
     const { value } = await Preferences.get({ key: key });
-    return value ? JSON.parse(value) : null;
+    if (!value) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return null;
+    }
   }
 
   // Eliminar un dato específico

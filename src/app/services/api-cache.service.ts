@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { ApiConfigService } from './api-config.service';
 import { StorageService } from './storage.service';
 
@@ -14,14 +14,11 @@ export interface ApiCacheFallback {
 
 @Injectable({ providedIn: 'root' })
 export class ApiCacheService {
+  private readonly storage = inject(StorageService);
+  private readonly apiConfig = inject(ApiConfigService);
   private readonly maxAgeMs = 7 * 24 * 60 * 60 * 1000;
   private readonly resources = ['diary', 'captures', 'moods'];
   readonly fallback = signal<ApiCacheFallback | null>(null);
-
-  constructor(
-    private readonly storage: StorageService,
-    private readonly apiConfig: ApiConfigService,
-  ) {}
 
   async load<T>(resource: string, userId: number, request: () => Promise<T>): Promise<T> {
     const key = this.cacheKey(resource, userId);
